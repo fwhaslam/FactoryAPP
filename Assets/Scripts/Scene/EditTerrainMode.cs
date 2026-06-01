@@ -9,219 +9,226 @@ using Scripts.Tools;
 using Scripts.Models;
 using Scripts.UI;
 
+using static Scripts.Models.MissionGlobals;
+
 using FactoryModel.Builder;
 using FactoryModel.Models;
 
-using static FactoryModel.Models.Enums.FacilityTypeEnum;
-using static FactoryModel.Models.Enums.TileTypeEnum;
+namespace Scripts.Scene {
 
-/// <summary>
-/// Freeze the camera, take point input to drop facilities onto tiles.
-/// </summary>
-public class EditTerrainMode : MonoBehaviour {
+    /// <summary>
+    /// Freeze the camera, take point input to drop facilities onto tiles.
+    /// </summary>
+    public class EditTerrainMode : MonoBehaviour {
 
-    // public values
-    public GameObject trackPanel;
-    public GameObject worldMesh;
-    public GameObject facilityLibrary;
+        // public values
+        public GameObject trackPanel;
+        public GameObject worldMesh;
+        public GameObject facilityLibrary;
+        public GameObject craftingMarkerGO;
 
-    // world display objects
-    internal GameObject drawPlanGO;
-    internal Transform drawPlanTFM;
-    internal Dictionary<Where, GameObject> trackPlanGOs;
+        // world display objects
+        internal GameObject drawPlanGO;
+        internal Transform drawPlanTFM;
+        internal Dictionary<Where, GameObject> trackPlanGOs;
 
-    // game model
-    internal bool isEditMode;
-    internal static TerrainManager Mgr;
+        // game model
+        internal bool isEditMode;
+        //internal static BeltFacilityManager Mgr;
 
-    // user interface
-    internal GameObject startTrackingPanel,finishTrackingPanel;
-    internal bool isDragging;
+        // user interface
+        internal GameObject startTrackingPanel,finishTrackingPanel;
+        internal bool isDragging;
 
-    // last entries to 'debounce' the world action
-    internal Where lastLoc;
+        // last entries to 'debounce' the world action
+        internal Where lastLoc;
 
-    // Start is called before the first frame update
-    void Start() {
+        // Start is called before the first frame update
+        void Start() {
         
-        isEditMode = false;
+            isEditMode = false;
 
-        startTrackingPanel = trackPanel.transform.Find( "StartTracking").gameObject;
-        finishTrackingPanel = trackPanel.transform.Find( "FinishTracking").gameObject;
+            startTrackingPanel = trackPanel.transform.Find( "StartTracking").gameObject;
+            finishTrackingPanel = trackPanel.transform.Find( "FinishTracking").gameObject;
 
-        drawPlanGO = new GameObject("DrawPlanGO");
-        drawPlanTFM = drawPlanGO.transform;
-        drawPlanTFM.parent = worldMesh.transform;
-        trackPlanGOs = new();
+            drawPlanGO = new GameObject("DrawPlanGO");
+            drawPlanTFM = drawPlanGO.transform;
+            drawPlanTFM.parent = worldMesh.transform;
+            trackPlanGOs = new();
 
-    }
-
-    // Update is called once per frame
-    void Update() {
-//Debug.Log("UPDATING");
-        if (isEditMode) { 
-//Debug.Log("EDITING");
-            CheckForEditInput();
         }
-    }
 
-//======================================================================================================================
+        // Update is called once per frame
+        void Update() {
+    //Debug.Log("UPDATING");
+            if (isEditMode) { 
+    //Debug.Log("EDITING");
+                CheckForEditInput();
+            }
+        }
 
-    // Button Actions
-    public void StartEdit() {
+    //======================================================================================================================
+
+        // Button Actions
+        public void StartEdit() {
         
-        Mgr = MissionGlobals.Mgr;
+            //this.Mgr = MissionGlobals.Mgr;
 
-        // debounce
-        lastLoc = Where.NOWHERE;
+            // debounce
+            lastLoc = Where.NOWHERE;
  
-        // freeze camera- switch buttons
-        SetEditMode( true );
-    }
+            // freeze camera- switch buttons
+            SetEditMode( true );
+        }
 
-    /// <summary>
-    /// True to start tracking, False to finish.
-    /// </summary>
-    /// <param name="doStart"></param>
-    internal void SetEditMode( bool enterMode ) {
+        /// <summary>
+        /// True to start tracking, False to finish.
+        /// </summary>
+        /// <param name="doStart"></param>
+        internal void SetEditMode( bool enterMode ) {
 
-        isEditMode = enterMode;
+            isEditMode = enterMode;
 
-        startTrackingPanel.SetActive( !enterMode );
-        finishTrackingPanel.SetActive( enterMode );
+            startTrackingPanel.SetActive( !enterMode );
+            finishTrackingPanel.SetActive( enterMode );
 
-        //drawPlanMap.Clear();
-        isDragging = false;
-        lastLoc = Where.NOWHERE;
-        trackPlanGOs.Clear();
+            //drawPlanMap.Clear();
+            isDragging = false;
+            lastLoc = Where.NOWHERE;
+            trackPlanGOs.Clear();
 
-        CameraHandler.blockInputRequest.Invoke( enterMode );
-    }
+            CameraHandler.blockInputRequest.Invoke( enterMode );
+        }
 
-    public void EnactEdit() {
+        public void EnactEdit() {
 
-        Mgr.ApplyChange();
-        ClearDrawing();
+            var enactPlan = Mgr.Plan;
+            var changeLocs = Mgr.ApplyChange();
 
-        // release camera - switch buttons
-        SetEditMode(false);
-    }
+            // remove gameobjects attached to the ConstructionPlan
+            ClearDrawing();
 
-    public void CancelEdit() {
+            // release camera - switch buttons
+            SetEditMode(false);
 
-        Mgr.CancelChange();
-        ClearDrawing();
+            // cleanup
+            MissionGlobals.missionChange.Invoke( changeLocs );
+        }
 
-        // release camera - switch buttons
-        SetEditMode(false);
-    }
+        public void CancelEdit() {
 
-//======================================================================================================================
+            Mgr.CancelChange();
+            ClearDrawing();
 
-    internal void CheckForEditInput() {
+            // release camera - switch buttons
+            SetEditMode(false);
+        }
+
+    //======================================================================================================================
+
+        internal void CheckForEditInput() {
         
-        // Mouse 
-        // IMPORTANT: unity touch-emulation means we MIGHT trigger both mouse+touch; adding returns to Touch Screen
-		if (Input.mousePresent) {
+            // Mouse 
+            // IMPORTANT: unity touch-emulation means we MIGHT trigger both mouse+touch; adding returns to Touch Screen
+		    if (Input.mousePresent) {
 
-            if (Input.GetMouseButtonDown(0)) {
-                isDragging = true;
-            }
-            else if (Input.GetMouseButtonUp(0)) {
-                isDragging = false;
-            }
+                if (Input.GetMouseButtonDown(0)) {
+                    isDragging = true;
+                }
+                else if (Input.GetMouseButtonUp(0)) {
+                    isDragging = false;
+                }
             
-            if (isDragging) {
-                Where worldLoc = MissionGlobals.ScreenToMapLoc( Input.mousePosition );
-                EditAtPosition( worldLoc );
-            }
+                if (isDragging) {
+                    Where worldLoc = MissionGlobals.ScreenToMapLoc( Input.mousePosition );
+                    EditAtPosition( worldLoc );
+                }
 
-            return;
-		}
+                return;
+		    }
 
-        // Touch
-        // IMPORTANT: unity touch-emulation means we MIGHT trigger both mouse+touch; adding returns to Touch Screen
-        if (Input.touchSupported && Input.touchCount==1) {
+            // Touch
+            // IMPORTANT: unity touch-emulation means we MIGHT trigger both mouse+touch; adding returns to Touch Screen
+            if (Input.touchSupported && Input.touchCount==1) {
 
-            var touch = Input.GetTouch(0);
-            if ( ClickLayerHandler.IsTouchOverGUI(touch) || touch.phase==TouchPhase.Ended || touch.phase==TouchPhase.Canceled ) {
-                isDragging = false;
-			}
-            else if ( touch.phase==TouchPhase.Began ) {
-                isDragging = true;
-			}
+                var touch = Input.GetTouch(0);
+                if ( ClickLayerHandler.IsTouchOverGUI(touch) || touch.phase==TouchPhase.Ended || touch.phase==TouchPhase.Canceled ) {
+                    isDragging = false;
+			    }
+                else if ( touch.phase==TouchPhase.Began ) {
+                    isDragging = true;
+			    }
 
-            if (isDragging) {
-                Where worldLoc = MissionGlobals.ScreenToMapLoc( touch.position );
-                EditAtPosition( worldLoc );
-            }
+                if (isDragging) {
+                    Where worldLoc = MissionGlobals.ScreenToMapLoc( touch.position );
+                    EditAtPosition( worldLoc );
+                }
 
-            return;
-		}
-	}
+                return;
+		    }
+	    }
 
-    /// <summary>
-    /// Edit the map at the specified position.
-    /// </summary>
-    /// <param name="loc"></param>
-    internal void EditAtPosition( Where loc ) {
+        /// <summary>
+        /// Edit the map at the specified position.
+        /// </summary>
+        /// <param name="loc"></param>
+        internal void EditAtPosition( Where loc ) {
 
-//print("LOC="+loc.ToDisplay()+"   LAST="+lastLoc.ToDisplay());
-        // debounce
-        if ( lastLoc.Equals(loc) ) return;
-//print("NO MATCH !!!");
-print("LOC="+loc.ToDisplay()+"   LAST="+lastLoc.ToDisplay());
-        lastLoc = loc;
+    //print("LOC="+loc.ToDisplay()+"   LAST="+lastLoc.ToDisplay());
+            // debounce
+            if ( lastLoc.Equals(loc) ) return;
+    //print("NO MATCH !!!");
+    print("LOC="+loc.ToDisplay()+"   LAST="+lastLoc.ToDisplay());
+            lastLoc = loc;
 
-        List<Where> changed = null;
-        if (Mgr.ContainsKey(loc)) {
-            changed = Mgr.RemoveFromPlan(loc);
+            List<Where> changed = Mgr.SubmitBeltToPlan( loc );
+
+            // cleanup
+            DrawPlan( changed, Mgr.Plan );
         }
-        else {
-            changed = Mgr.SubmitToPlan( loc, BeltN2S );
-        }
-
-        // cleanup
-        DrawPlan( changed, Mgr.Plan );
-    }
 
 //======================================================================================================================
 
-    internal void ClearDrawing() {
-        foreach ( var planGO in trackPlanGOs.Values ) {
-            DestroyImmediate( planGO );
+        internal void ClearDrawing() {
+            foreach ( var planGO in trackPlanGOs.Values ) {
+                DestroyImmediate( planGO );
+            }
+            trackPlanGOs.Clear();
         }
-        trackPlanGOs.Clear();
-    }
 
-    internal void DrawPlan( List<Where> changed, FacilityPlan plan ) {
+        internal void DrawPlan( List<Where> changed, ConstructionPlan plan ) {
 
-        var list = new List<Where>();
+            var list = new List<Where>();
 
-        // removed changed tiles :: add one model for each tile
-        foreach ( var loc in changed ) {
+            // removed changed tiles :: add one model for each tile
+            foreach ( var loc in changed ) {
 
-            var planTile = plan[loc];
-            var baseTile = Mgr.Map.Get(loc);
+                var planTile = plan[loc];
+                var baseTile = Mgr.Map.Get(loc);
 
-            // remove existing model
-            if (trackPlanGOs.ContainsKey(loc)) { 
-                var removeGO = trackPlanGOs[loc];
-                DestroyImmediate( removeGO );
+                // remove existing model
+                if (trackPlanGOs.ContainsKey(loc)) { 
+                    var removeGO = trackPlanGOs[loc];
+                    DestroyImmediate( removeGO );
+                }
+
+                // add new model
+print("DrawPlan Facility="+planTile.Site);
+                var workGO = MissionGlobals.SiteGOMap[ planTile.Site.Type ];
+                var work = Instantiate( workGO, drawPlanTFM );
+
+                var workTFM = work.transform;
+                workTFM.name = DisplayMission.TileKey( planTile );
+                workTFM.localScale = new Vector3( 1f, 1f, 1f );
+                workTFM.localPosition = DisplayMission.SitePosition( baseTile );
+
+                trackPlanGOs[ loc ] = workTFM.gameObject;
+
+                // add crafting marker to new model
+                var marker = Instantiate( craftingMarkerGO, workTFM );
             }
 
-            // add new model
-print("DrawPlan Facility="+planTile.Facility);
-            var workGO = FacilityModels.FacilityMap[ planTile.Facility ];
-            var work = Instantiate( workGO, drawPlanTFM );
-
-            var workTFM = work.transform;
-            workTFM.name = WorldMesh.TileKey( planTile );
-            workTFM.localScale = new Vector3( 1f, 1f, 1f );
-            workTFM.localPosition = WorldMesh.FaciliityPosition( baseTile );
-
-            trackPlanGOs[ loc ] = workTFM.gameObject;
         }
-
     }
+
 }
