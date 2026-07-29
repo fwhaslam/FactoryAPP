@@ -125,8 +125,13 @@ namespace Scripts.Scene {
         /// </summary>
         /// <param name="tile"></param>
         /// <returns></returns>
-        static public Vector3 SitePosition( Tile tile ) {
-            return new Vector3( tile.Loc.X-Map.Wide/2f, tile.Loc.Y-Map.Tall/2f,  -tile.Height * HEIGHT_STEP );
+        static public Vector3 SitePosition( Tile tile, Site site ) {
+            var layout = SiteLayoutInfo.SiteLayoutMap[site.Type];
+            var delta = SiteLayoutInfo.LayoutMap[layout].Center;
+            return new Vector3( 
+                delta.Item1 + tile.Loc.X-Map.Wide/2f, 
+                delta.Item2 + tile.Loc.Y-Map.Tall/2f,  
+                -tile.Height * HEIGHT_STEP );
 
         }
         static public string TileKey( Tile tile ) {
@@ -156,12 +161,28 @@ namespace Scripts.Scene {
 
             foreach ( var loc in changedLocs ) {
 
-                // kill the existing SiteGO object
-                var boss = MissionGlobals.FindBoss( loc );
-                Destroy( boss.Site );
+                var view = MissionGlobals.FindDisplayTile( loc );
+                var viewSite = view.Site;
+                var tile = MissionGlobals.FindTile( loc );
+                var tileSite = tile.Site;
 
-                // create a new SiteGO object
-                TryToAddSiteGO( boss );
+                // check for revised 'site' display
+                if (viewSite!=tileSite) { ;
+
+                    // destroy current site gameobject, remove from map
+                    if (viewSite.IsOccupied()) {
+                        var siteGO = MissionGlobals.PullSiteGO( viewSite );
+                        Destroy( siteGO );
+                    }
+
+                    // draw revised tile site display, add to map
+                    if ( tileSite.IsOccupied() ) { 
+                        TryToAddSiteGO( tile );
+                    }
+
+                }
+
+                // for now, assume tile 'view' has not changed
 
             }
         }
@@ -170,33 +191,47 @@ namespace Scripts.Scene {
 
         /// <summary>
         /// Translate terrain map tiles to game objects.
+        /// Used for initial map display.  UpdateMission() applies plan changes.
         /// </summary>
         internal void LayoutMissionObjects(){
 
-            var midx = Map.Wide / 2f;
-            var midy = Map.Tall / 2f;
+            //var midx = Map.Wide / 2f;
+            //var midy = Map.Tall / 2f;
 
             for (int ix=0;ix<Map.Wide;ix++) {
                 for (int iy=0;iy<Map.Tall;iy++) {
 
-                    // create display tiles for types other than Sea/Water.
+                    // tile 'guide' from the model.
                     var guide = Map.Grid[ix,iy];
 
-                    // sea tiles do not have models
-                    var boss = ( guide.Type==Sea ? MakeSeaTileBoss(guide) : MakeTileBoss(guide) );
-                    MissionGlobals.StashBoss( boss );
+                    // create a view of the tile, with 'sea' being hidden.
+                    MakeTileBoss( guide );
+
+                    // does the tile contain a Site ?
+                    TryToAddSiteGO( guide );
                 }
             }
         }
 
         /// <summary>
         /// Build usable tile GameObject, with Site GameObject if needed.
+        /// Note that 'sea' tiles are hidden so the underlying sea-plane shows through;
         /// </summary>
         /// <param name="guide"></param>
         /// <returns></returns>
         internal TileBoss MakeTileBoss( Tile guide ) {
 
-            var tileGO = Instantiate( TileTemplate, TileHolderTFM );
+            bool isLandTile = (guide.Type!=Sea);
+
+            GameObject tileGO;
+            if (isLandTile) {
+                tileGO = Instantiate( TileTemplate, TileHolderTFM ); 
+            }
+            else {
+                tileGO = new GameObject();
+                tileGO.transform.parent = TileHolderTFM;
+                tileGO.AddComponent<TileBoss>();
+            }
 
             // link tile to gameobject via boss
             var boss = tileGO.GetComponent<TileBoss>();
@@ -204,15 +239,15 @@ namespace Scripts.Scene {
             boss.Owner = tileGO;
 
             tileGO.name = TileKey(guide);
-            tileGO.transform.localPosition = TilePosition(guide); //new Vector3( ix-midx, iy-midy, height );
+            tileGO.transform.localPosition = TilePosition(guide);
 
             // change material to match terrain type
-            var tileMTL = Instantiate( MaterialTemplate );
-            tileGO.GetComponent<MeshRenderer>().materials[0] = tileMTL;
-            SetMaterialColor( tileGO, TerrainTypeColorMap[guide.Type] );
+            if (isLandTile) {
+                var tileMTL = Instantiate( MaterialTemplate );
+                tileGO.GetComponent<MeshRenderer>().materials[0] = tileMTL;
+                SetMaterialColor( tileGO, TerrainTypeColorMap[guide.Type] );
+            }
 
-            // does the tile contain a Site/Facility ?
-            TryToAddSiteGO( boss );
             return boss;
         }
         
@@ -221,37 +256,32 @@ namespace Scripts.Scene {
         /// </summary>
         /// <param name="guide"></param>
         /// <returns></returns>
-        internal TileBoss MakeSeaTileBoss( Tile guide ) {
+        //internal TileBoss MakeSeaTileBoss( Tile guide ) {
 
-            var tileGO = new GameObject();
-            tileGO.transform.parent = TileHolderTFM;
+        //    var tileGO = new GameObject();
+        //    tileGO.transform.parent = TileHolderTFM;
 
-            // link tile to gameobject via boss
-            var boss = tileGO.AddComponent<TileBoss>();
-            boss.Tile = guide;
-            boss.Owner = tileGO;
+        //    // link tile to gameobject via boss
+        //    var boss = tileGO.AddComponent<TileBoss>();
+        //    boss.Tile = guide;
+        //    boss.Owner = tileGO;
 
-            tileGO.name = TileKey(guide);
-            tileGO.transform.localPosition = TilePosition(guide); //new Vector3( ix-midx, iy-midy, height );
+        //    tileGO.name = TileKey(guide);
+        //    tileGO.transform.localPosition = TilePosition(guide); //new Vector3( ix-midx, iy-midy, height );
 
-            // does the tile contain a Site/Facility ?
-            TryToAddSiteGO( boss );
-            return boss;
-        }
+        //    return boss;
+        //}
 
-        internal void TryToAddSiteGO( TileBoss boss ) {
-            if (boss.HasFacility()) AddSiteGO( boss );
-        }
+        internal void TryToAddSiteGO( Tile tile ) {
 
-        internal void AddSiteGO( TileBoss boss ) {
+            var site = tile.Site;
+            if (site.Type==None) return;
+            if (MissionGlobals.IsSiteDisplayed(site)) return;
 
-            var siteType = boss.Tile.Site.Type;
-print("======> Adding Site="+siteType+"   at  "+boss.Tile.Loc.ToDisplay()+"  SITEMAPSIZE="+MissionGlobals.SiteGOMap.Count );
-
-            var siteGO = Instantiate( MissionGlobals.SiteGOMap[siteType], SiteHolderTFM );
-            boss.Site = siteGO;
-
-            siteGO.transform.localPosition = SitePosition( boss.Tile );
+            var siteGO = Instantiate( MissionGlobals.SiteTypeGORegistry[site.Type], SiteHolderTFM );
+            siteGO.transform.localPosition = SitePosition( tile, site );
+            
+            MissionGlobals.PushSiteGO( site, siteGO );
         }
 
         /// <summary>

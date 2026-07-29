@@ -13,13 +13,14 @@ using FactoryModel.Builder;
 using FactoryModel.Models;
 using FactoryModel.Models.Constants;
 using UnityEngine.Events;
+using FactoryModel.Models.Sites;
 
 namespace Scripts.Models {
 
     /// <summary>
     /// Shared static values related to running a mission.
     /// </summary>
-    public class MissionGlobals {
+    public class MissionGlobals : MonoBehaviour {
 
         // called when a new mission has been created and all globals are available
         static public UnityEvent missionStart = new UnityEvent();
@@ -27,13 +28,21 @@ namespace Scripts.Models {
         // called when the facilities on the map have been altered and need to be displayed.
         static public UnityEvent<List<Where>> missionChange = new UnityEvent<List<Where>>();
 
+//======================================================================================================================
+//          GameObject templates mapped by model SiteType, related to SiteTypeInfo and SiteLayoutInfo.
+//======================================================================================================================
+
+        // map of gameobjects used to represent facilities from the model.
+        static internal Dictionary<SiteType,GameObject> SiteTypeGORegistry = new Dictionary<SiteType,GameObject>();
 
 //======================================================================================================================
 //          Tools and Logic for managing displayed GameObjects.
 //======================================================================================================================
 
-        // grid to access tiles gameobjects and site gameobjects
-        public static TileBoss[,] TileBossGrid;
+        // grid to record displayed tiles and sites, updated from model tiles and sites.
+        public static Tile[,] TileGrid;
+        public static Dictionary<Tile,GameObject> TileGOMap;
+        public static Dictionary<Site,GameObject> SiteGOMap;
 
         // globally accessable game map.
         public static Mission Mission;
@@ -47,27 +56,48 @@ namespace Scripts.Models {
             Mission = builder.Mission;
             Mgr = new BeltSiteManager() { Map = Mission.Terrain };
 
-            TileBossGrid = new TileBoss[ Mgr.Map.Wide, Mgr.Map.Tall ];
+            // objects used for display, copy of tiles which are updated from model
+            TileGrid = new Tile[ Mgr.Map.Wide, Mgr.Map.Tall ];
+            TileGOMap = new Dictionary<Tile, GameObject>();
+            SiteGOMap = new Dictionary<Site, GameObject>();
 
             // cleanup
             missionStart.Invoke();
         }
 
-        public static void StashBoss( TileBoss boss ) {
-            var loc = boss.Tile.Loc;
-            TileBossGrid[loc.X,loc.Y] = boss;
+        public static Tile FindTile( Where loc ) {
+            return Mgr.Map.Grid[loc.X,loc.Y];
         }
 
-        public static TileBoss FindBoss( Where loc ) {
-            return TileBossGrid[ loc.X, loc.Y ];
+        public static Tile FindDisplayTile( Where loc ) {
+            return TileGrid[loc.X,loc.Y];
         }
 
-//======================================================================================================================
-//          GameObject templates mapped by model FacilityType.
-//======================================================================================================================
+        public static GameObject FindTileGO( Where loc ) {
+            return TileGOMap[ TileGrid[loc.X,loc.Y] ];
+        }
+        
+        public static GameObject PullSiteGO( Site site ) {
+            var found = SiteGOMap[site];
+            if (found!=null) SiteGOMap.Remove(site);
+            return found;
+        }
+       
+        public static bool IsSiteDisplayed( Site site) {
+            return SiteGOMap.ContainsKey(site);
+        }
 
-        // map of gameobjects used to represent facilities from the model.
-        static internal Dictionary<SiteType,GameObject> SiteGOMap = new Dictionary<SiteType,GameObject>();
+        public static void PushSiteGO( Site site, GameObject siteGO ) {
+            SiteGOMap[site] = siteGO;
+        }
+
+        public static void RegisterTemplateForSiteType( SiteType type, GameObject go ) {
+            SiteTypeGORegistry[type] = go;
+        }
+
+        public static GameObject GetTemplateForSiteType( SiteType type ) {
+            return SiteTypeGORegistry[type];
+        }
 
 //======================================================================================================================
 //          Logic for Screen Clicks to map into world Grid.
@@ -87,6 +117,7 @@ namespace Scripts.Models {
 Debug.Log("ScreenToWorldLoc Screen="+screenLoc );
             var world = Where.NOWHERE;
 
+// TODO: make sure camera is properly located beffore performing this method
             // find tile collider, ask tile handler for location
             Ray ray = Camera.main.ScreenPointToRay(screenLoc);
             RaycastHit hit;

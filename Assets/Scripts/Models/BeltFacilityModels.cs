@@ -69,18 +69,18 @@ namespace Scripts.Models {
             BeltMap[ TwoInOutBend ] = TwoInOutBendGO;
             BeltMap[ Crossover ] = CrossoverGO;
 
-            // default for non-belt facilities
+            // default for non-belt sites
             //var defaultInfo = new BeltSiteInfo(None,OneInOutThru,0,false);
 
-            // Facility Detail Map
+            // Site Detail Map
             foreach ( var info in BeltSiteInfo.BeltDisplayMap.Values ) {
 
                 var type = info.Key;
 
                 // build display GO
-                var index = SiteGOMap.Count;
+                var index = SiteTypeGORegistry.Count;
                 var workGO = Instantiate( BeltMap[info.Base], BeltDetailHolderTFM );
-                SiteGOMap[ type ] = workGO;
+                SiteTypeGORegistry[ type ] = workGO;
 
                 workGO.name = type.ToString();
                 workGO.transform.localPosition = new Vector3( index, 0f, 0f );

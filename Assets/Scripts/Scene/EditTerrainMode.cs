@@ -37,7 +37,7 @@ namespace Scripts.Scene {
         //internal static BeltFacilityManager Mgr;
 
         // user interface
-        internal GameObject startTrackingPanel,finishTrackingPanel;
+        internal GameObject editMenuPanel,finishTrackingPanel;
         internal bool isDragging;
 
         // last entries to 'debounce' the world action
@@ -48,7 +48,7 @@ namespace Scripts.Scene {
         
             isEditMode = false;
 
-            startTrackingPanel = trackPanel.transform.Find( "StartTracking").gameObject;
+            editMenuPanel = trackPanel.transform.Find( "EditMenu").gameObject;
             finishTrackingPanel = trackPanel.transform.Find( "FinishTracking").gameObject;
 
             drawPlanGO = new GameObject("DrawPlanGO");
@@ -89,7 +89,7 @@ namespace Scripts.Scene {
 
             isEditMode = enterMode;
 
-            startTrackingPanel.SetActive( !enterMode );
+            editMenuPanel.SetActive( !enterMode );
             finishTrackingPanel.SetActive( enterMode );
 
             //drawPlanMap.Clear();
@@ -178,7 +178,7 @@ namespace Scripts.Scene {
             // debounce
             if ( lastLoc.Equals(loc) ) return;
     //print("NO MATCH !!!");
-    print("LOC="+loc.ToDisplay()+"   LAST="+lastLoc.ToDisplay());
+    //print("LOC="+loc.ToDisplay()+"   LAST="+lastLoc.ToDisplay());
             lastLoc = loc;
 
             List<Where> changed = Mgr.SubmitBeltToPlan( loc );
@@ -203,8 +203,6 @@ namespace Scripts.Scene {
             // removed changed tiles :: add one model for each tile
             foreach ( var loc in changed ) {
 
-                var planTile = plan[loc];
-                var baseTile = Mgr.Map.Get(loc);
 
                 // remove existing model
                 if (trackPlanGOs.ContainsKey(loc)) { 
@@ -212,15 +210,19 @@ namespace Scripts.Scene {
                     DestroyImmediate( removeGO );
                 }
 
+                var planTile = plan[loc];
+                var planSite = planTile.Site;
+                var baseTile = Mgr.Map.Get(loc);
+
                 // add new model
-print("DrawPlan Facility="+planTile.Site);
-                var workGO = MissionGlobals.SiteGOMap[ planTile.Site.Type ];
+//print("DrawPlan Facility="+planTile.Site);
+                var workGO = MissionGlobals.SiteTypeGORegistry[ planTile.Site.Type ];
                 var work = Instantiate( workGO, drawPlanTFM );
 
                 var workTFM = work.transform;
                 workTFM.name = DisplayMission.TileKey( planTile );
                 workTFM.localScale = new Vector3( 1f, 1f, 1f );
-                workTFM.localPosition = DisplayMission.SitePosition( baseTile );
+                workTFM.localPosition = DisplayMission.SitePosition( baseTile, planSite );
 
                 trackPlanGOs[ loc ] = workTFM.gameObject;
 

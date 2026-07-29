@@ -18,7 +18,7 @@ namespace Scripts.UI {
 
     public class InfoPanelUpdater : MonoBehaviour {
 
-        internal GameObject infoTMP;
+        //internal GameObject infoTMP;
         internal TMP_Text textTMP;
 
         // Start is called before the first frame update

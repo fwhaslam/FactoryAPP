@@ -21,9 +21,6 @@ namespace Scripts.Models {
 
         public GameObject Owner { get; set; }
 
-        public GameObject Site { get; set; } = null;
-
-
         public bool HasFacility() {
             return (Tile.Site.Type!=SiteType.None);
         }
